@@ -10,14 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@700&display=swap" rel="stylesheet">
   <style>
     :root{
-      --green:#166d38; /* page background */
-      --text:#ffffff;  /* default page text (header etc) */
-      --muted:#d1d5db;
-      --card:#ffffff;  /* white cards */
-      --card-text:#000000; /* black text inside cards */
+      --green:#166d38;
+      --text:#ffffff;
+      --muted:#6b7280;
+      --card:#ffffff;
+      --card-text:#000000;
       --border:#e5e7eb;
       --shadow: 0 8px 24px rgba(0,0,0,.15);
-      --maxw: 1280px; /* a bit wider to match the mockup spacing */
+      --maxw: 1280px;
     }
 
     *{box-sizing:border-box}
@@ -25,17 +25,13 @@
 
     .wrap{ width:100%; max-width: var(--maxw); margin:0 auto; padding:32px 32px 24px; }
 
-    /* Top bar with logo left and time right */
     .topbar{ display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom: 24px; }
-    .brand{ display:flex; align-items:center; gap:16px; min-width:0; }
-    .brand img{ height: clamp(300px, 8vw, 72px); width:auto; display:block; }
+    .brand img{ height: clamp(40px, 8vw, 72px); width:auto; display:block; }
 
     .clock{ font-family: 'Source Sans Pro', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; font-weight:700; font-size: clamp(32px, 8vw, 96px); line-height:1; letter-spacing:.5px; white-space:nowrap; }
 
-    /* Weather section */
     .widget{ width:100%; margin-top: 8px; }
-    .grid{ display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:24px; }
-    @media (max-width: 900px){ .grid{ grid-template-columns: 1fr; } }
+    .grid{ display:grid; grid-template-columns: repeat(3, 1fr); gap:24px; }
 
     .card{ background:var(--card); color:var(--card-text); border:1px solid var(--border); border-radius:20px; padding:20px 16px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height: 200px; box-shadow: var(--shadow); }
     .day-name{ font-size:18px; font-weight:800; text-transform:capitalize; color: #16a34a; margin-bottom: 10px; }
@@ -47,20 +43,21 @@
     .desc{ margin-top:6px; font-size:15px; color:#6b7280; text-transform:capitalize; text-align:center; }
 
     .error{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px; border-radius:12px; font-size:14px; }
+
+    @media (max-width: 768px){
+      .grid{ grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
-      <!-- Left: white SVG logo -->
       <div class="brand">
         <img src="Golfclub-Landgoed-Nieuwkerk-logo-Wit.svg" alt="Golfclub Landgoed Nieuwkerk" />
       </div>
-      <!-- Right: current time -->
       <div class="clock" id="clock">--:--</div>
     </div>
 
-    <!-- Weather cards -->
     <div class="widget" id="widget">
       <div id="content" aria-live="polite">
         <div class="error">Bezig met laden…</div>
@@ -70,7 +67,6 @@
 
   <script>
   (function(){
-    // ===== CLOCK (right, Source Sans Pro Bold) =====
     function pad(n){ return n < 10 ? '0'+n : String(n); }
     function renderClock(){
       const now = new Date();
@@ -79,25 +75,27 @@
       document.getElementById('clock').textContent = `${h}:${m}`;
     }
     renderClock();
-    // update at the start of each minute for a crisp flip
     const msToNextMinute = (60 - new Date().getSeconds()) * 1000;
     setTimeout(()=>{ renderClock(); setInterval(renderClock, 60*1000); }, msToNextMinute);
 
-    // ===== WEATHER (Open-Meteo) =====
     const params = new URLSearchParams(window.location.search);
     const city = params.get('city') || '';
     const country = params.get('country') || '';
     const lat = params.get('lat');
     const lon = params.get('lon');
     const tz = params.get('timezone') || 'Europe/Amsterdam';
-    const debug = params.get('debug') === '1';
-    const daysParam = Math.max(1, Math.min(7, Number(params.get('days') || 3)));
-    const iconSize = Math.max(64, Math.min(112, Number(params.get('iconsize') || 84)));
+    const daysParam = 6; // nu 6 dagen tonen, inclusief vandaag
+    const iconSize = 84;
 
     const contentEl = document.getElementById('content');
 
     function showError(msg){ contentEl.innerHTML = '<div class="error">' + msg + '</div>'; }
-    function fmtDay(dateStr){ const d = new Date(dateStr + 'T12:00:00'); return d.toLocaleDateString('nl-NL', { weekday: 'long' }); }
+    function fmtDay(dateStr, idx){
+      if(idx === 0) return 'Vandaag';
+      if(idx === 1) return 'Morgen';
+      const d = new Date(dateStr + 'T12:00:00');
+      return d.toLocaleDateString('nl-NL', { weekday: 'long' });
+    }
     function round(n){ return Math.round(n); }
 
     async function fetchJSON(url){
@@ -171,15 +169,15 @@
     }
 
     function render(days){
-      if(!days.length){ showError('Geen gegevens voor de komende dagen.'); return; }
-      const cards = days.map(d => {
+      if(!days.length){ showError('Geen gegevens.'); return; }
+      const cards = days.map((d, idx) => {
         const metaLine = [
           (d.pop != null ? `☔ ${d.pop}%` : ''),
           (d.wind != null ? `🌬 ${Math.round(d.wind)} km/u` : '')
         ].filter(Boolean).join(' · ');
         return `
-          <div class="card" aria-label="${fmtDay(d.date)}: ${d.desc}, max ${round(d.tmax)}°, min ${round(d.tmin)}°${metaLine?`, ${metaLine}`:''}">
-            <div class="day-name">${fmtDay(d.date)}</div>
+          <div class="card">
+            <div class="day-name">${fmtDay(d.date, idx)}</div>
             <div class="icon" style="width:${iconSize}px;height:${iconSize}px">${svgIcon(d.iconKey)}</div>
             <div class="temps"><div class="temp-max">${round(d.tmax)}°</div><div class="temp-min">/ ${round(d.tmin)}°</div></div>
             ${metaLine ? `<div class=\"meta\">${metaLine}</div>` : ''}
@@ -197,41 +195,33 @@
         daily.temperature_2m_max.length,
         daily.temperature_2m_min.length
       );
-      const take = Math.min(count, Math.max(0, len-1)); // skip today (index 0)
-      for(let i=1; i<=take; i++){
-        const idx = i;
-        const w = daily.weathercode[idx];
+      const take = Math.min(count, len); // neem ook index 0 = vandaag
+      for(let i=0; i<take; i++){
+        const w = daily.weathercode[i];
         const meta = iconAndDescFromWMO(w);
         out.push({
-          date: daily.time[idx],
+          date: daily.time[i],
           iconKey: meta.key,
           desc: meta.desc,
-          tmax: daily.temperature_2m_max[idx],
-          tmin: daily.temperature_2m_min[idx],
-          pop: daily.precipitation_probability_max ? daily.precipitation_probability_max[idx] : null,
-          wind: daily.wind_speed_10m_max ? daily.wind_speed_10m_max[idx] : null
+          tmax: daily.temperature_2m_max[i],
+          tmin: daily.temperature_2m_min[i],
+          pop: daily.precipitation_probability_max ? daily.precipitation_probability_max[i] : null,
+          wind: daily.wind_speed_10m_max ? daily.wind_speed_10m_max[i] : null
         });
       }
       return out;
     }
 
-    function cacheKey(c){ return `wm_${c.lat.toFixed(3)}_${c.lon.toFixed(3)}_${daysParam}`; }
-    function readCache(c){ try{ const raw = sessionStorage.getItem(cacheKey(c)); return raw ? JSON.parse(raw) : null; }catch(_){ return null; } }
-    function writeCache(c, data){ try{ sessionStorage.setItem(cacheKey(c), JSON.stringify(data)); }catch(_){} }
-
     async function init(){
       try{
-        let coords = null; let label = '';
-        if(lat && lon){ coords = { lat: Number(lat), lon: Number(lon) }; label = (city ? city : `${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)}`); }
-        else if(city){ const res = await geocodeCity(city, country); coords = { lat: res.lat, lon: res.lon }; label = res.label; }
-        else { showError('Geef ?city=PLAATS (en evt. &country=NL) of &lat=&lon= mee in de URL.'); return; }
+        let coords = null;
+        if(lat && lon){ coords = { lat: Number(lat), lon: Number(lon) }; }
+        else if(city){ const res = await geocodeCity(city, country); coords = { lat: res.lat, lon: res.lon }; }
+        else { showError('Geef ?city=PLAATS of &lat=&lon= mee in de URL.'); return; }
 
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=${encodeURIComponent(tz)}&forecast_days=${Math.min(8, daysParam+1)}`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=${encodeURIComponent(tz)}&forecast_days=${daysParam}`;
 
-        let data = null;
-        try{ data = await fetchJSON(url); writeCache(coords, data); }
-        catch(err){ const cached = readCache(coords); if(cached){ data = cached; } else { throw err; } }
-
+        const data = await fetchJSON(url);
         if(!data || !data.daily) throw new Error('Onvolledige data van Open-Meteo');
         const items = pickNext(data.daily, daysParam);
         render(items);
